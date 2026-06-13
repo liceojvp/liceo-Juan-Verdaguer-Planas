@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  rut           String    @unique
+  name          String
+  email         String?   @unique
+  password      String    // Hashed
+  role          Role      @default(STUDENT)
+  
+  // Relations
+  courseId      String?   // For students: which course they belong to
+  course        Course?   @relation("StudentCourse", fields: [courseId], references: [id])
+  
+  headOfCourse  Course?   @relation("HeadTeacher") // If they are a head teacher
+  
+  subjectsTaught Subject[] // Subjects they teach (if teacher)
+  likes         Like[]     // Likes given by this user
+  posts         Post[]     // Posts authored by this user
+}
+
+model Course {
+  id            String    @id @default(cuid())
+  name          String    // e.g "1ro Medio A"
+  level         String    // e.g "Media" or "Básica"
+  
+  headTeacherId String?   @unique
+  headTeacher   User?     @relation("HeadTeacher", fields: [headTeacherId], references: [id])
+  
+  students      User[]    @relation("StudentCourse")
+  subjects      Subject[]
+}
+
+model Subject {
+  id            String    @id @default(cuid())
+  name          String    // e.g "Matemáticas", "Inglés"
+  
+  courseId      String
+  course        Course    @relation(fields: [courseId], references: [id])
+  
+  teacherId     String?
+  teacher       User?     @relation(fields: [teacherId], references: [id])
+  
+  materials     Material[]
+  bookLinks     BookLink[] // Links to external Mineduc books
+}
+
+model Material {
+  id            String    @id @default(cuid())
+  title         String    // e.g "Guía 1 - Verbos"
+  description   String?
+  fileUrl       String    // URL of PDF or file stored in Supabase Storage
+  createdAt     DateTime  @default(now())
+  
+  subjectId     String
+  subject       Subject   @relation(fields: [subjectId], references: [id])
+}
+
+model BookLink {
+  id            String    @id @default(cuid())
+  title         String    // e.g "Libro Física 2do Medio"
+  url           String    // Link to Mineduc
+  subjectId     String
+  subject       Subject   @relation(fields: [subjectId], references: [id])
+}
+
+enum PostType {
+  ANNOUNCEMENT    // General info (Laws, norms)
+  EVENT           // Event posters
+  COUNCIL_PROPOSAL// Student council proposals
+  GALLERY_MEDIA   // Photos/Videos of the school
+}
+
+model Post {
+  id            String    @id @default(cuid())
+  title         String    // Title of the poster or proposal
+  content       String    // Description
+  mediaUrl      String?   // Image or video URL
+  type          PostType
+  createdAt     DateTime  @default(now())
+  
+  authorId      String
+  author        User      @relation(fields: [authorId], references: [id])
+  
+  likes         Like[]
+}
+
+model Like {
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+  
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  
+  postId        String
+  post          Post      @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId]) // A user can only like a post once
+}
